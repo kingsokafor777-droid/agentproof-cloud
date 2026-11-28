@@ -1,0 +1,33 @@
+name: AgentProof Cloud scan
+description: Run local, credential-free Terraform and Kubernetes security checks
+inputs:
+  path:
+    description: File or directory to scan, relative to the checked-out repository (ignored when base-ref is set)
+    required: false
+    default: .
+  base-ref:
+    description: Optional Git commit/ref; when set, scan only changed IaC files and new untracked files
+    required: false
+    default: ""
+  fail-on:
+    description: Minimum finding severity that fails the action (none, low, medium, high, critical)
+    required: false
+    default: HIGH
+runs:
+  using: composite
+  steps:
+    - name: Install AgentProof Cloud
+      shell: bash
+      run: python -m pip install --disable-pip-version-check "$GITHUB_ACTION_PATH/../../.."
+    - name: Scan infrastructure files
+      shell: bash
+      env:
+        APC_SCAN_PATH: ${{ inputs.path }}
+        APC_BASE_REF: ${{ inputs.base-ref }}
+        APC_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        if [[ -n "$APC_BASE_REF" ]]; then
+          agentproof-cloud scan --diff-base "$APC_BASE_REF" --fail-on "$APC_FAIL_ON"
+        else
+          agentproof-cloud scan "$APC_SCAN_PATH" --fail-on "$APC_FAIL_ON"
+        fi
