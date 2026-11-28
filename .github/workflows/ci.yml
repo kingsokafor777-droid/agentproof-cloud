@@ -18,7 +18,7 @@ jobs:
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -38,6 +38,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check required action fields
         run: python -c "import yaml; d=yaml.safe_load(open('.github/actions/scan/action.yml')); assert d['runs']['using']=='composite'; assert all('shell' in x for x in d['runs']['steps'])"
