@@ -40,6 +40,17 @@ def _int(value: Any) -> int | None:
         return None
 
 
+def _load_hcl(text: str) -> dict[str, Any]:
+    """Load HCL with a stable unquoted representation across python-hcl2 versions."""
+    options_type = getattr(getattr(hcl2, "utils", None), "SerializationOptions", None)
+    if options_type is None:
+        return hcl2.loads(text)
+    return hcl2.loads(
+        text,
+        serialization_options=options_type(strip_string_quotes=True),
+    )
+
+
 def _resource_blocks(parsed: dict[str, Any]) -> Iterator[tuple[str, str, dict[str, Any]]]:
     resources = parsed.get("resource", [])
     if isinstance(resources, dict):
@@ -102,6 +113,21 @@ def _finding(rule_id: str, message: str, path: str, line: int, evidence: str) ->
     )
 
 
+def _jsonencode_object(value: str) -> Any | None:
+    expression = value.strip()
+    if expression.startswith("${") and expression.endswith("}"):
+        expression = expression[2:-1].strip()
+    prefix = "jsonencode("
+    if not expression.startswith(prefix) or not expression.endswith(")"):
+        return None
+    body = expression[len(prefix) : -1]
+    try:
+        parsed = _load_hcl(f"__agentproof_policy = {body}")
+    except Exception:
+        return None
+    return parsed.get("__agentproof_policy")
+
+
 def _statement_dicts(value: Any) -> Iterator[dict[str, Any]]:
     """Extract statically visible IAM Statement objects from parsed policy values."""
     if isinstance(value, dict):
@@ -118,15 +144,9 @@ def _statement_dicts(value: Any) -> Iterator[dict[str, Any]]:
             yield from _statement_dicts(child)
     elif isinstance(value, str):
         candidates: list[Any] = []
-        marker = "jsonencode("
-        offset = value.find(marker)
-        if offset >= 0:
-            start = offset + len(marker)
-            try:
-                document, _ = json.JSONDecoder().raw_decode(value[start:])
-                candidates.append(document)
-            except json.JSONDecodeError:
-                pass
+        encoded_object = _jsonencode_object(value)
+        if encoded_object is not None:
+            candidates.append(encoded_object)
         stripped = value.strip()
         if stripped.startswith("{"):
             try:
@@ -167,7 +187,7 @@ def scan_terraform(path: Path, display_path: str, text: str) -> list[Finding]:
     if path.name.endswith(".tf.json"):
         parsed = json.loads(text)
     else:
-        parsed = hcl2.loads(text)
+        parsed = _load_hcl(text)
     findings: list[Finding] = []
 
     for resource_type, name, attrs in _resource_blocks(parsed):

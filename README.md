@@ -5,6 +5,8 @@
 > **Alpha / early access.** This is a small, deterministic first release—not a complete cloud-security scanner. Read the [scope and rule catalog](docs/rules.md), review findings before acting, and do not use it as the only security control.
 
 [![CI](https://github.com/kingsokafor777-droid/agentproof-cloud/actions/workflows/ci.yml/badge.svg)](https://github.com/kingsokafor777-droid/agentproof-cloud/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/kingsokafor777-droid/agentproof-cloud?style=social)](https://github.com/kingsokafor777-droid/agentproof-cloud/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/kingsokafor777-droid/agentproof-cloud?include_prereleases)](https://github.com/kingsokafor777-droid/agentproof-cloud/releases/latest)
 
 ## Why this exists
 
@@ -12,11 +14,39 @@ AI coding agents can produce infrastructure diffs quickly, but a fast review sti
 
 ## Quick start
 
-Requires Python 3.10 or newer. Once this repository is public, install directly from GitHub:
+Requires Python 3.10 or newer. Install directly from GitHub:
 
 ```bash
 python -m pip install 'git+https://github.com/kingsokafor777-droid/agentproof-cloud.git'
 agentproof-cloud scan ./infra
+```
+
+To run the included demo, clone the repository so the sample file is available:
+
+```bash
+git clone https://github.com/kingsokafor777-droid/agentproof-cloud.git
+cd agentproof-cloud
+python -m pip install .
+agentproof-cloud scan examples/demo
+```
+
+The demo is intentionally unsafe and exits with status `1` because the default threshold is `HIGH`:
+
+```text
+AgentProof Cloud scan
+Files scanned: 1
+Findings: 1
+
+[HIGH] APC-TF-001 Internet-exposed sensitive ingress
+  examples/demo/terraform.tf:2 — Internet-wide ingress reaches sensitive port 22.
+  Evidence: resource aws_security_group_rule.demo_ssh: public CIDR with port 22
+  Fix: Restrict the source CIDR to approved networks or remove the ingress rule. Prefer private connectivity and a managed access path.
+```
+
+For a clean exit while exploring, add `--fail-on none`:
+
+```bash
+agentproof-cloud scan examples/demo --fail-on none
 ```
 
 To develop from a local checkout:
